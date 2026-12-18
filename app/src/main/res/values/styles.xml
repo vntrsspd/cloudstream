@@ -86,6 +86,7 @@
     </style>
 
     <style name="AmoledModeLight" parent="AmoledMode">
+        <item name="primaryBlackBackground">@color/primaryBlackBackground</item>
         <item name="primaryGrayBackground">@color/amoledModeLight</item>
         <item name="boxItemBackground">@color/amoledModeLight</item>
     </style>
