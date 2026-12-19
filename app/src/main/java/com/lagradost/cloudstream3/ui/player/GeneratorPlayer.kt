@@ -953,7 +953,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     /** Will toast both when an error is found and when a subtitle is selected,
      * so only use from a user click and not a background process */
-    private fun addFirstSub(query: SubtitleSearch) =
+    private fun addFirstSub(query: SubtitleSearch, silent: Boolean = false) =
         viewModel.viewModelScope.launch {
             // async should not have a race condition if they are on the same group
             var hasSelectASubtitle = false
@@ -969,7 +969,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 )) {
                     is Resource.Failure -> {
                         // scope might cancel, so we do an extra check
-                        if (this.isActive) {
+                        if (this.isActive && !silent) {
                             showToast("${provider.idPrefix}${result.errorString}")
                         }
                         return@amap
@@ -1016,7 +1016,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 }
             }
             // maybe better error here?
-            if (!hasSelectASubtitle && this.isActive) {
+            if (!hasSelectASubtitle && this.isActive && !silent) {
                 showToast(R.string.no_subtitles)
             }
         }
@@ -1901,6 +1901,45 @@ class GeneratorPlayer : FullScreenPlayer() {
         player.handleEvent(CSPlayerEvent.Play)
     }
 
+    private var autoSubSearchInstance: Int? = null
+
+    /** If no subtitle in the preferred language is available, search the online subtitle
+     * providers once per video and select the first match. */
+    private fun autoSearchOnlineSubtitles() {
+        if (!subsProvidersIsActive) return
+        val langCode = preferredAutoSelectSubtitles
+        if (langCode.isNullOrEmpty()) return
+        val instance = viewModel.state.instance
+        if (autoSubSearchInstance == instance) return
+        autoSubSearchInstance = instance
+
+        viewModel.viewModelScope.launch {
+            // Give embedded and extension subtitles time to load first
+            delay(5000)
+            if (viewModel.state.instance != instance) return@launch
+            if (player.getCurrentPreferredSubtitle() != null) return@launch
+            if (viewModel.state.subtitles.any { it.matchesLanguageCode(langCode) }) return@launch
+
+            val loadResponse = viewModel.state.generatorState?.response
+            val metadata = getMetaData()
+            val queryName = metadata.name ?: loadResponse?.name ?: return@launch
+            addFirstSub(
+                SubtitleSearch(
+                    query = queryName,
+                    imdbId = loadResponse?.getImdbId(),
+                    tmdbId = loadResponse?.getTMDbId()?.toIntOrNull(),
+                    malId = loadResponse?.getMalId()?.toIntOrNull(),
+                    aniListId = loadResponse?.getAniListId()?.toIntOrNull(),
+                    epNumber = metadata.episode,
+                    seasonNumber = metadata.season,
+                    lang = getAutoSelectLanguageTagIETF().ifBlank { null },
+                    year = viewModel.currentSubtitleYear.value
+                ),
+                silent = true
+            )
+        }
+    }
+
     private fun autoSelectSubtitles() {
         //Log.i(TAG, "autoSelectSubtitles")
         safe {
@@ -1908,6 +1947,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 autoSelectFromDownloads()
             }
         }
+        autoSearchOnlineSubtitles()
     }
 
     private fun getHeaderName(): String? {
