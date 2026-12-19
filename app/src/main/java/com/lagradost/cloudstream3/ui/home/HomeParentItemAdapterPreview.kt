@@ -27,6 +27,7 @@ import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.SearchResponse
+import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.databinding.FragmentHomeHeadBinding
 import com.lagradost.cloudstream3.databinding.FragmentHomeHeadTvBinding
 import com.lagradost.cloudstream3.mvvm.Resource
@@ -47,6 +48,7 @@ import com.lagradost.cloudstream3.ui.result.setLinearListLayout
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_LOAD
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_SHOW_METADATA
 import com.lagradost.cloudstream3.ui.search.SearchClickCallback
+import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
@@ -58,6 +60,7 @@ import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialog
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showOptionSelectStringRes
 import com.lagradost.cloudstream3.utils.UIHelper.fixPaddingStatusbarMargin
 import com.lagradost.cloudstream3.utils.UIHelper.fixPaddingStatusbarView
+import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.UIHelper.populateChips
 import androidx.core.graphics.toColorInt
 import com.lagradost.cloudstream3.ui.setRecycledViewPool
@@ -640,6 +643,33 @@ class HomeParentItemAdapterPreview(
             }
 
             (binding as? FragmentHomeHeadBinding)?.apply {
+                val pills: List<Pair<android.widget.TextView, List<TvType>?>> = listOf(
+                    homePillAll to null,
+                    homePillMovies to listOf(TvType.Movie, TvType.AnimeMovie),
+                    homePillTv to listOf(TvType.TvSeries, TvType.Cartoon, TvType.AsianDrama),
+                    homePillAnime to listOf(TvType.Anime, TvType.OVA, TvType.AnimeMovie)
+                )
+                val currentFilter = viewModel.typeFilter.value
+                for ((pill, types) in pills) {
+                    pill.isSelected = types == currentFilter
+                    pill.setOnClickListener {
+                        for ((other, _) in pills) other.isSelected = false
+                        pill.isSelected = true
+                        viewModel.setTypeFilter(types)
+                    }
+                }
+                homePillCategories.setOnClickListener {
+                    CategoriesDialog.show(it.context) { title ->
+                        QuickSearchFragment.pushSearch(title)
+                    }
+                }
+                homeTopDownloads.setOnClickListener {
+                    it.context.getActivity().navigate(R.id.navigation_downloads)
+                }
+                homeTopLibrary.setOnClickListener {
+                    it.context.getActivity().navigate(R.id.navigation_library)
+                }
+
                 homeSearch.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
                     override fun onQueryTextSubmit(query: String): Boolean {
                         viewModel.queryTextSubmit(query)

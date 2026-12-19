@@ -16,6 +16,7 @@ import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.SearchResponse
+import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.debugAssert
@@ -423,6 +424,14 @@ class HomeViewModel : ViewModel() {
 
     private val _popup = MutableLiveData<Pair<ExpandableHomepageList, (() -> Unit)?>?>(null)
     val popup: LiveData<Pair<ExpandableHomepageList, (() -> Unit)?>?> = _popup
+
+    // Category pill selected on the home screen, null means show everything
+    private val _typeFilter = MutableLiveData<List<TvType>?>(null)
+    val typeFilter: LiveData<List<TvType>?> = _typeFilter
+
+    fun setTypeFilter(types: List<TvType>?) {
+        _typeFilter.postValue(types)
+    }
 
     fun popup(list: ExpandableHomepageList?, deleteCallback: (() -> Unit)? = null) {
         if (list == null)

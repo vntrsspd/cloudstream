@@ -672,6 +672,29 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
     }
 
     @SuppressLint("SetTextI18n")
+    private var lastHomeData: Map<String, HomeViewModel.ExpandableHomepageList>? = null
+
+    private fun submitHomeRows(d: Map<String, HomeViewModel.ExpandableHomepageList>) {
+        lastHomeData = d
+        val filter = homeViewModel.typeFilter.value
+        val rows = d.values.mapNotNull { row ->
+            val items = if (filter == null) {
+                row.list.list
+            } else {
+                row.list.list.filter { item ->
+                    val t = item.type
+                    t != null && filter.contains(t)
+                }
+            }
+            if (filter != null && items.isEmpty()) {
+                null
+            } else {
+                row.copy(list = row.list.copy(list = items.toMutableList()))
+            }
+        }
+        (binding?.homeMasterRecycler?.adapter as? ParentItemAdapter)?.submitList(rows)
+    }
+
     override fun onBindingCreated(binding: FragmentHomeBinding) {
         context?.let { HomeChildItemAdapter.updatePosterSize(it) }
         (activity as? ComponentActivity)?.attachBackPressedCallback("HomeFragment_BackPress") {
@@ -830,6 +853,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             }
         }
 
+        observeNullable(homeViewModel.typeFilter) {
+            lastHomeData?.let { data -> submitHomeRows(data) }
+        }
+
         observe(homeViewModel.page) { data ->
             binding.apply {
                 if (isLayout(TV or EMULATOR)) {
@@ -841,11 +868,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 when (data) {
                     is Resource.Success -> {
                         val d = data.value
-                        (homeMasterRecycler.adapter as? ParentItemAdapter)?.submitList(d.values.map {
-                            it.copy(
-                                list = it.list.copy(list = it.list.list.toMutableList())
-                            )
-                        })
+                        submitHomeRows(d)
 
                         saveHomepageToTV(d)
 
